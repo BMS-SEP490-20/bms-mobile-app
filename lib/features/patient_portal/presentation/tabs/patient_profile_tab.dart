@@ -689,6 +689,35 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final now = DateTime.now();
+    if (_dob.isAfter(now) || now.difference(_dob).inDays > 130 * 366) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ngày sinh không hợp lệ (tuổi phải từ 0 – 130 năm).'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+
+    final parsedHeight = double.tryParse(_heightCtrl.text.trim());
+    final parsedWeight = double.tryParse(_weightCtrl.text.trim());
+    if (parsedHeight != null && parsedWeight != null) {
+      final bmi = parsedWeight / ((parsedHeight / 100.0) * (parsedHeight / 100.0));
+      if (bmi < 8.0 || bmi > 80.0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tỷ lệ Chiều cao / Cân nặng không hợp lý về mặt sinh học (BMI = ${bmi.toStringAsFixed(1)} nằm ngoài ngưỡng 8.0 – 80.0).',
+            ),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
+    }
+
     setState(() => _saving = true);
 
     final allergies = _allergiesCtrl.text
@@ -929,6 +958,15 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Chiều cao (cm)',
                         ),
+                        validator: (v) {
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return null;
+                          final val = double.tryParse(raw);
+                          if (val == null || val < 30 || val > 250) {
+                            return 'Chiều cao 30 – 250 cm';
+                          }
+                          return null;
+                        },
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -939,6 +977,15 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Cân nặng (kg)',
                         ),
+                        validator: (v) {
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return null;
+                          final val = double.tryParse(raw);
+                          if (val == null || val < 1.0 || val > 300.0) {
+                            return 'Cân nặng 1 – 300 kg';
+                          }
+                          return null;
+                        },
                       ),
                     ),
                   ],
@@ -952,6 +999,18 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Huyết áp (VD: 120/80)',
                         ),
+                        validator: (v) {
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return null;
+                          final m = RegExp(r'^(\d{2,3})\s*/\s*(\d{2,3})$').firstMatch(raw);
+                          if (m == null) return 'Định dạng SYS/DIA (VD: 120/80)';
+                          final sys = int.parse(m.group(1)!);
+                          final dia = int.parse(m.group(2)!);
+                          if (sys < 60 || sys > 260) return 'SYS phải từ 60 – 260 mmHg';
+                          if (dia < 35 || dia > 150) return 'DIA phải từ 35 – 150 mmHg';
+                          if (sys < dia + 15) return 'SYS phải ≥ DIA + 15 mmHg';
+                          return null;
+                        },
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -962,6 +1021,15 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Nhịp tim (bpm)',
                         ),
+                        validator: (v) {
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return null;
+                          final val = int.tryParse(raw);
+                          if (val == null || val < 30 || val > 250) {
+                            return 'Nhịp tim 30 – 250 bpm';
+                          }
+                          return null;
+                        },
                       ),
                     ),
                   ],
@@ -976,6 +1044,15 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Thân nhiệt (°C)',
                         ),
+                        validator: (v) {
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return null;
+                          final val = double.tryParse(raw.replaceAll(',', '.'));
+                          if (val == null || val < 34.0 || val > 43.0) {
+                            return 'Thân nhiệt 34.0 – 43.0 °C';
+                          }
+                          return null;
+                        },
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -986,6 +1063,15 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
                         decoration: const InputDecoration(
                           labelText: 'SpO2 (%)',
                         ),
+                        validator: (v) {
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return null;
+                          final val = int.tryParse(raw);
+                          if (val == null || val < 50 || val > 100) {
+                            return 'SpO2 50 – 100%';
+                          }
+                          return null;
+                        },
                       ),
                     ),
                   ],
