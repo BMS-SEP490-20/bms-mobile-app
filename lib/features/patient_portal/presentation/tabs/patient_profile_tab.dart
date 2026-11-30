@@ -691,10 +691,22 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
     if (!_formKey.currentState!.validate()) return;
 
     final now = DateTime.now();
-    if (_dob.isAfter(now) || now.difference(_dob).inDays > 130 * 366) {
+    final today = DateTime(now.year, now.month, now.day);
+    final min18 = DateTime(now.year - 18, now.month, now.day);
+    final dobDay = DateTime(_dob.year, _dob.month, _dob.day);
+    if (!dobDay.isBefore(today) || now.difference(_dob).inDays > 130 * 366) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ngày sinh không hợp lệ (tuổi phải từ 0 – 130 năm).'),
+          content: Text('Ngày sinh không được ở ngày hiện tại/tương lai (tuổi tối đa 130 năm).'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+    if (dobDay.isAfter(min18)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chủ tài khoản phải đủ từ 18 tuổi trở lên tính đến hiện tại.'),
           backgroundColor: AppColors.danger,
         ),
       );
@@ -828,11 +840,13 @@ class _EditMedicalProfileSheetState extends State<_EditMedicalProfileSheet> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () async {
+                          final now = DateTime.now();
+                          final min18 = DateTime(now.year - 18, now.month, now.day);
                           final picked = await showDatePicker(
                             context: context,
-                            initialDate: _dob,
+                            initialDate: _dob.isAfter(min18) ? DateTime(1998, 1, 1) : _dob,
                             firstDate: DateTime(1920),
-                            lastDate: DateTime.now(),
+                            lastDate: min18,
                           );
                           if (picked != null) setState(() => _dob = picked);
                         },
