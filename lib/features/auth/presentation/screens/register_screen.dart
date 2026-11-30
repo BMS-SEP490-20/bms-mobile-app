@@ -230,8 +230,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (_dob == null) {
       errs['dateOfBirth'] = 'Vui lòng chọn ngày sinh.';
-    } else if (_dob!.isAfter(DateTime.now()) || _dob!.year < 1900) {
-      errs['dateOfBirth'] = 'Ngày sinh không hợp lệ.';
+    } else {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final min18 = DateTime(now.year - 18, now.month, now.day);
+      final dobDay = DateTime(_dob!.year, _dob!.month, _dob!.day);
+      if (!dobDay.isBefore(today)) {
+        errs['dateOfBirth'] = 'Ngày sinh không được ở ngày hiện tại hoặc tương lai.';
+      } else if (dobDay.isAfter(min18)) {
+        errs['dateOfBirth'] = 'Người đăng ký tài khoản phải đủ từ 18 tuổi trở lên.';
+      } else if (_dob!.year < 1900) {
+        errs['dateOfBirth'] = 'Ngày sinh không hợp lệ.';
+      }
     }
 
     setState(() {
@@ -509,11 +519,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final min18 = DateTime(now.year - 18, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _dob ?? DateTime(1995, 1, 1),
+      initialDate: (_dob != null && !_dob!.isAfter(min18)) ? _dob! : DateTime(1995, 1, 1),
       firstDate: DateTime(1900),
-      lastDate: DateTime.now(),
+      lastDate: min18,
       locale: const Locale('vi', 'VN'),
     );
     if (picked != null && mounted) {
