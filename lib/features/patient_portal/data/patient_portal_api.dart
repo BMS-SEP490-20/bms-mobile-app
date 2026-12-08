@@ -462,24 +462,32 @@ class PatientPortalApi {
           apptById[invApptCode];
       if (appt == null) continue;
 
+      final invOrderId = (inv['orderId'] ?? inv['orderNumber'] ?? '')
+          .toString()
+          .trim();
+      final isAddonInv = inv['isAdditional'] == true || invOrderId.isNotEmpty;
+
       final aid = (appt['appointmentId'] ?? appt['id'] ?? invApptId)
           .toString()
           .trim();
       final acode = (appt['appointmentCode'] ?? invApptCode).toString().trim();
-      if (aid.isNotEmpty) matchedApptKeys.add(aid);
-      if (acode.isNotEmpty) matchedApptKeys.add(acode);
+      if (!isAddonInv) {
+        if (aid.isNotEmpty) matchedApptKeys.add(aid);
+        if (acode.isNotEmpty) matchedApptKeys.add(acode);
+      }
 
       if ((inv['appointmentCode'] ?? '').toString().trim().isEmpty &&
           acode.isNotEmpty) {
         inv['appointmentCode'] = acode;
       }
-      if ((inv['packageName'] ?? '').toString().trim().isEmpty) {
+      if (!isAddonInv && (inv['packageName'] ?? '').toString().trim().isEmpty) {
         final pkg = (appt['packageName'] ?? appt['testPackageName'] ?? '')
             .toString();
         if (pkg.isNotEmpty) inv['packageName'] = pkg;
       }
 
-      if ((inv['appointmentStatus'] ?? '').toString().trim().isEmpty &&
+      if (!isAddonInv &&
+          (inv['appointmentStatus'] ?? '').toString().trim().isEmpty &&
           (appt['status'] ?? '').toString().trim().isNotEmpty) {
         inv['appointmentStatus'] = appt['status'];
       }
@@ -502,6 +510,26 @@ class PatientPortalApi {
               st == '1' ||
               st == 'completed' ||
               inv['paidAt'] != null);
+
+      if (isAddonInv) {
+        if (!isInvPaid && !isInvClosed && invOrderId.isNotEmpty) {
+          final orderSepay = await getSePayOrderStatus(
+            invOrderId,
+          ).catchError((_) => <String, dynamic>{});
+          if (orderSepay['paid'] == true) {
+            inv['status'] = 'Paid';
+            inv['paymentStatus'] = 'Paid';
+            inv['paymentMethod'] ??= 'BankingQR';
+            inv['paidAt'] ??= orderSepay['paidAt'];
+            if ((inv['transactionReference'] ?? '').toString().isEmpty &&
+                (orderSepay['transactionId'] ?? '').toString().isNotEmpty) {
+              inv['transactionReference'] = orderSepay['transactionId'];
+            }
+          }
+        }
+        continue;
+      }
+
       final apptSt = (appt['status'] ?? '').toString().trim().toLowerCase();
       final apptPay = (appt['paymentStatus'] ?? '')
           .toString()
@@ -674,6 +702,12 @@ class PatientPortalApi {
 
   Future<List<Map<String, dynamic>>> getPendingAdditionalOrders() async {
     final res = await _http.get('/api/payments/sepay/pending-orders');
+    if (!res.isSuccess) return const [];
+    return _toMapList(res.data);
+  }
+
+  Future<List<Map<String, dynamic>>> getMyAddonOrders() async {
+    final res = await _http.get('/api/payments/sepay/my-addon-orders');
     if (!res.isSuccess) return const [];
     return _toMapList(res.data);
   }
