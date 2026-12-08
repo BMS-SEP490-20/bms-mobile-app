@@ -476,6 +476,10 @@ class _PatientBillingTabState extends State<PatientBillingTab> {
     final code = (inv['invoiceCode'] ?? inv['id'] ?? '').toString();
     final apptId = (inv['appointmentId'] ?? '').toString().trim();
     final apptCode = (inv['appointmentCode'] ?? '').toString().trim();
+    final orderId = (inv['orderId'] ?? '').toString().trim();
+    final orderNumber = (inv['orderNumber'] ?? '').toString().trim();
+    final isAdditional =
+        inv['isAdditional'] == true || orderId.isNotEmpty || orderNumber.isNotEmpty;
     final pkgName = _packageNameOf(inv);
     final amount = _amountOf(inv);
     final paymentMethodRaw = (inv['paymentMethod'] ?? '').toString().trim();
@@ -504,16 +508,45 @@ class _PatientBillingTabState extends State<PatientBillingTab> {
           ),
           if (pkgName.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(
-              pkgName,
-              style: const TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  pkgName,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (isAdditional)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.primaryBorder),
+                    ),
+                    child: const Text(
+                      'Chỉ định bổ sung',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
           const SizedBox(height: 6),
+          if (orderNumber.isNotEmpty)
+            BmsInfoRow(label: 'Mã chỉ định', value: orderNumber, isMono: true),
           if (apptCode.isNotEmpty)
             BmsInfoRow(label: 'Mã lịch hẹn', value: apptCode, isMono: true),
           BmsInfoRow(
@@ -549,7 +582,7 @@ class _PatientBillingTabState extends State<PatientBillingTab> {
                 label: const Text('Xem biên lai điện tử (QR)'),
               ),
             )
-          else if (apptId.isNotEmpty)
+          else if (orderId.isNotEmpty || apptId.isNotEmpty)
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -557,8 +590,11 @@ class _PatientBillingTabState extends State<PatientBillingTab> {
                   final ok = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
                       builder: (_) => SePayCheckoutScreen(
-                        appointmentId: apptId,
+                        appointmentId: apptId.isNotEmpty ? apptId : orderId,
                         appointmentCode: apptCode.isNotEmpty ? apptCode : null,
+                        orderId: orderId.isNotEmpty ? orderId : null,
+                        orderNumber: orderNumber.isNotEmpty ? orderNumber : null,
+                        isAdditionalOrder: isAdditional,
                         packageName: pkgName.isNotEmpty ? pkgName : null,
                       ),
                     ),
@@ -566,7 +602,11 @@ class _PatientBillingTabState extends State<PatientBillingTab> {
                   if (ok == true) _load();
                 },
                 icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                label: const Text('Thanh toán VietQR SePay'),
+                label: Text(
+                  orderId.isNotEmpty
+                      ? 'Quét VietQR thanh toán bổ sung'
+                      : 'Thanh toán VietQR SePay',
+                ),
               ),
             )
           else

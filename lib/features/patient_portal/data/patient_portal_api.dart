@@ -672,6 +672,57 @@ class PatientPortalApi {
     return data is Map ? Map<String, dynamic>.from(data) : res.bodyAsMap;
   }
 
+  Future<List<Map<String, dynamic>>> getPendingAdditionalOrders() async {
+    final res = await _http.get('/api/payments/sepay/pending-orders');
+    if (!res.isSuccess) return const [];
+    return _toMapList(res.data);
+  }
+
+  Future<({Map<String, dynamic>? checkout, String? unavailableReason})>
+  getSePayOrderCheckout(String orderId) async {
+    final res = await _http.get(
+      '/api/payments/sepay/order-checkout/${Uri.encodeComponent(orderId)}',
+    );
+    if (res.isSuccess) {
+      final data = res.data;
+      return (
+        checkout: data is Map ? Map<String, dynamic>.from(data) : res.bodyAsMap,
+        unavailableReason: null,
+      );
+    }
+    return (
+      checkout: null,
+      unavailableReason: res.extractMessage(
+        res.statusCode == 503
+            ? 'Cổng chuyển khoản SePay hiện chưa cấu hình tài khoản ngân hàng trên máy chủ.'
+            : 'Không thể khởi tạo mã QR cho chỉ định bổ sung lúc này.',
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> getSePayOrderStatus(String orderId) async {
+    final res = await _http.get(
+      '/api/payments/sepay/order-status/${Uri.encodeComponent(orderId)}',
+    );
+    if (!res.isSuccess) return {};
+    final data = res.data;
+    return data is Map ? Map<String, dynamic>.from(data) : res.bodyAsMap;
+  }
+
+  Future<Map<String, dynamic>> simulateSePayOrderPayment(String orderId) async {
+    final res = await _http.post(
+      '/api/payments/sepay/order-simulate/${Uri.encodeComponent(orderId)}',
+    );
+    if (!res.isSuccess) {
+      throw BmsApiException(
+        res.extractMessage('Không thể giả lập thanh toán chỉ định bổ sung.'),
+        statusCode: res.statusCode,
+      );
+    }
+    final data = res.data;
+    return data is Map ? Map<String, dynamic>.from(data) : res.bodyAsMap;
+  }
+
   // ===================== FEEDBACK HUB (ROOT /TestOrder/feedback) =====================
 
   Future<List<Map<String, dynamic>>> getMyFeedbacks(String userId) async {

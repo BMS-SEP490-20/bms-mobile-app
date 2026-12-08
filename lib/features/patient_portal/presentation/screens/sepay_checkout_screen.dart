@@ -17,12 +17,18 @@ class SePayCheckoutScreen extends StatefulWidget {
   final String appointmentId;
   final String? appointmentCode;
   final String? packageName;
+  final String? orderId;
+  final String? orderNumber;
+  final bool isAdditionalOrder;
 
   const SePayCheckoutScreen({
     super.key,
     required this.appointmentId,
     this.appointmentCode,
     this.packageName,
+    this.orderId,
+    this.orderNumber,
+    this.isAdditionalOrder = false,
   });
 
   @override
@@ -31,6 +37,10 @@ class SePayCheckoutScreen extends StatefulWidget {
 
 class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
   final PatientPortalApi _api = const PatientPortalApi();
+
+  bool get _isOrderMode =>
+      widget.orderId != null && widget.orderId!.trim().isNotEmpty;
+  String get _targetOrderId => (widget.orderId ?? '').trim();
 
   bool _loading = true;
   bool _simulating = false;
@@ -57,7 +67,9 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
       _error = null;
     });
     try {
-      final result = await _api.getSePayCheckout(widget.appointmentId);
+      final result = _isOrderMode
+          ? await _api.getSePayOrderCheckout(_targetOrderId)
+          : await _api.getSePayCheckout(widget.appointmentId);
       if (!mounted) return;
       if (result.checkout != null) {
         final data = result.checkout!;
@@ -95,7 +107,9 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
       if (!mounted || _paid) return;
       try {
-        final status = await _api.getSePayStatus(widget.appointmentId);
+        final status = _isOrderMode
+            ? await _api.getSePayOrderStatus(_targetOrderId)
+            : await _api.getSePayStatus(widget.appointmentId);
         if (!mounted) return;
         final isPaid =
             status['paid'] == true ||
@@ -112,7 +126,11 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
   Future<void> _simulatePayment() async {
     setState(() => _simulating = true);
     try {
-      await _api.simulateSePayPayment(widget.appointmentId);
+      if (_isOrderMode) {
+        await _api.simulateSePayOrderPayment(_targetOrderId);
+      } else {
+        await _api.simulateSePayPayment(widget.appointmentId);
+      }
       if (!mounted) return;
       _pollTimer?.cancel();
       setState(() {
@@ -120,8 +138,12 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
         _simulating = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Thanh toán SePay Sandbox thành công! Mã QR Check-in đã mở.'),
+        SnackBar(
+          content: Text(
+            _isOrderMode
+                ? 'Thanh toán chỉ định bổ sung thành công! Phiếu đã chuyển sang Phòng Lab.'
+                : 'Thanh toán SePay Sandbox thành công! Mã QR Check-in đã mở.',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
@@ -151,7 +173,13 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Thanh toán VietQR SePay')),
+      appBar: AppBar(
+        title: Text(
+          _isOrderMode
+              ? 'Thanh toán Chỉ Định Bổ Sung'
+              : 'Thanh toán VietQR SePay',
+        ),
+      ),
       body: SafeArea(
         child: _loading
             ? const BmsLoadingState(message: 'Đang tạo mã VietQR SePay...')
@@ -168,10 +196,13 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
   }
 
   Widget _buildPaidSuccess() {
-    final code =
-        _checkout?['appointmentCode']?.toString() ??
-        widget.appointmentCode ??
-        widget.appointmentId;
+    final code = _isOrderMode
+        ? (_checkout?['orderNumber']?.toString() ??
+              widget.orderNumber ??
+              _targetOrderId)
+        : (_checkout?['appointmentCode']?.toString() ??
+              widget.appointmentCode ??
+              widget.appointmentId);
     final amount = (_checkout?['amount'] as num?) ?? 0;
 
     return SingleChildScrollView(
@@ -197,23 +228,32 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Thanh toán thành công!',
+            Text(
+              _isOrderMode
+                  ? 'Thanh toán bổ sung thành công!'
+                  : 'Thanh toán thành công!',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Lịch khám của bạn đã được xác nhận chính thức và mở khóa mã QR Check-in tại quầy lễ tân.',
+            Text(
+              _isOrderMode
+                  ? 'Chỉ định bổ sung đã được xác nhận và tự động chuyển thẳng xuống Phòng Lab lấy mẫu.'
+                  : 'Lịch khám của bạn đã được xác nhận chính thức và mở khóa mã QR Check-in tại quầy lễ tân.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const Divider(height: 28),
-            BmsInfoRow(label: 'Mã lịch hẹn', value: code, isMono: true, isBold: true),
+            BmsInfoRow(
+              label: _isOrderMode ? 'Mã chỉ định' : 'Mã lịch hẹn',
+              value: code,
+              isMono: true,
+              isBold: true,
+            ),
             if (widget.packageName != null && widget.packageName!.isNotEmpty)
               BmsInfoRow(label: 'Gói xét nghiệm', value: widget.packageName!),
             if (amount > 0)
@@ -224,26 +264,33 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
                 valueColor: AppColors.successText,
               ),
             const SizedBox(height: 20),
+            if (!_isOrderMode) ...[
+              SizedBox(
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(
+                        builder: (_) => AppointmentConfirmationScreen(
+                          appointmentIdOrCode: widget.appointmentId,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.qr_code_2_rounded),
+                  label: const Text('Mở phiếu xác nhận & Mã QR Check-in'),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             SizedBox(
               height: 48,
-              child: FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(
-                      builder: (_) => AppointmentConfirmationScreen(
-                        appointmentIdOrCode: widget.appointmentId,
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.qr_code_2_rounded),
-                label: const Text('Mở phiếu xác nhận & Mã QR Check-in'),
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(
+                  _isOrderMode ? 'Hoàn tất & Quay lại' : 'Quay lại danh sách',
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Quay lại danh sách'),
             ),
           ],
         ),
