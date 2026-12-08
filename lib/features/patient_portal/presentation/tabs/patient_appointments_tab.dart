@@ -25,6 +25,7 @@ class _PatientAppointmentsTabState extends State<PatientAppointmentsTab> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _addonOrders = [];
   String _statusFilter = 'ALL';
   Timer? _tickTimer;
   DateTime _now = DateTime.now();
@@ -51,10 +52,14 @@ class _PatientAppointmentsTabState extends State<PatientAppointmentsTab> {
       _error = null;
     });
     try {
-      final list = await _api.getAppointments(page: 1, pageSize: 50);
+      final results = await Future.wait([
+        _api.getAppointments(page: 1, pageSize: 50),
+        _api.getMyAddonOrders().catchError((_) => const <Map<String, dynamic>>[]),
+      ]);
       if (!mounted) return;
       setState(() {
-        _items = list;
+        _items = results[0];
+        _addonOrders = results[1];
         _loading = false;
       });
     } catch (e) {
@@ -231,6 +236,14 @@ class _PatientAppointmentsTabState extends State<PatientAppointmentsTab> {
     final canPay = stLower == 'pending' && pay != 'paid';
     final canCancel = stLower == 'pending' || stLower == 'confirmed';
     final canFeedback = stLower == 'checkedin' || stLower == 'completed';
+    final linkedAddons = _addonOrders.where((ao) {
+      final oAid = (ao['appointmentId'] ?? '').toString().trim().toLowerCase();
+      final oCode = (ao['appointmentCode'] ?? '').toString().trim().toLowerCase();
+      final idLow = id.trim().toLowerCase();
+      final codeLow = code.trim().toLowerCase();
+      return (oAid.isNotEmpty && (oAid == idLow || oAid == codeLow)) ||
+          (oCode.isNotEmpty && (oCode == idLow || oCode == codeLow));
+    }).toList();
 
     return BmsSoftCard(
       margin: const EdgeInsets.only(bottom: 12),
@@ -271,6 +284,112 @@ class _PatientAppointmentsTabState extends State<PatientAppointmentsTab> {
               label: 'Bác sĩ phụ trách',
               value: appt['doctorName'].toString(),
             ),
+          if (linkedAddons.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.primaryBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Chỉ định xét nghiệm bổ sung (${linkedAddons.length})',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ...linkedAddons.map((ao) {
+                    final aoId = (ao['orderId'] ?? ao['orderNumber'] ?? '').toString().trim();
+                    final aoNum = (ao['orderNumber'] ?? aoId).toString().trim();
+                    final aoPaid = ao['paid'] == true;
+                    final aoAmount = (ao['amount'] as num?)?.toDouble() ?? 0;
+                    final itemsList = ao['items'] is List ? (ao['items'] as List) : const [];
+                    final aoNames = itemsList
+                        .whereType<Map>()
+                        .map((m) => (m['testName'] ?? m['testCode'] ?? '').toString())
+                        .where((s) => s.isNotEmpty)
+                        .join(', ');
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  aoNum,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              BmsStatusPill(status: aoPaid ? 'Paid' : 'Unpaid'),
+                            ],
+                          ),
+                          if (aoNames.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                aoNames,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          Text(
+                            'Phụ thu: ${BmsFormatters.currency(aoAmount)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          if (!aoPaid && aoId.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: () async {
+                                  final paid = await Navigator.of(context).push<bool>(
+                                    MaterialPageRoute(
+                                      builder: (_) => SePayCheckoutScreen(
+                                        appointmentId: id,
+                                        appointmentCode: code,
+                                        orderId: aoId,
+                                        orderNumber: aoNum,
+                                        isAdditionalOrder: true,
+                                        packageName: aoNames.isNotEmpty ? aoNames : 'Chỉ định bổ sung',
+                                      ),
+                                    ),
+                                  );
+                                  if (paid == true) _load();
+                                },
+                                icon: const Icon(Icons.qr_code_2_rounded, size: 16),
+                                label: const Text('Quét VietQR thanh toán bổ sung'),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ],
           if (hold != null) ...[
             const SizedBox(height: 8),
             Container(
