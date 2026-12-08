@@ -4,6 +4,7 @@ import '../../../../core/widgets/bms_ui_kit.dart';
 import '../../../../services/bms_auth.dart';
 import '../../../patient/presentation/screens/export_test_result_screen.dart';
 import '../../data/patient_portal_api.dart';
+import '../screens/sepay_checkout_screen.dart';
 
 /// Clean Flat 2-Segment Patient Results & Sample Tracking Hub (ZERO nested AppBars!):
 /// - Segment 0: Tiến trình 6 bước mẫu máu (`GET /api/tracking/patient/{pid}` + quick barcode lookup)
@@ -303,10 +304,25 @@ class _PatientResultsHubTabState extends State<PatientResultsHubTab> {
             final code =
                 (tr['orderNumber'] ?? tr['orderId'] ?? tr['barcode'] ?? 'Mẫu XN')
                     .toString();
-            final pkg = (tr['packageName'] ?? tr['testName'] ?? 'Xét nghiệm')
-                .toString();
+            final pkg =
+                (tr['packageName'] ??
+                        (tr['testPackageNames'] is List &&
+                                (tr['testPackageNames'] as List).isNotEmpty
+                            ? (tr['testPackageNames'] as List).join(', ')
+                            : null) ??
+                        tr['testName'] ??
+                        'Xét nghiệm')
+                    .toString();
             final overall = (tr['overallStatus'] ?? tr['status'] ?? 'InProgress')
                 .toString();
+            final isAdditional = tr['isAdditional'] == true;
+            final requiresPayment = tr['requiresPayment'] == true;
+            final targetOrderId = (tr['orderId'] ?? tr['orderNumber'] ?? '')
+                .toString()
+                .trim();
+            final targetApptId = (tr['appointmentId'] ?? targetOrderId)
+                .toString()
+                .trim();
             return BmsSoftCard(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
@@ -317,17 +333,51 @@ class _PatientResultsHubTabState extends State<PatientResultsHubTab> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          code,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            fontFamily: 'monospace',
-                            color: AppColors.primary,
-                          ),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              code,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                fontFamily: 'monospace',
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            if (isAdditional)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: AppColors.primaryBorder,
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Bổ sung',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      BmsStatusPill(status: overall),
+                      BmsStatusPill(
+                        status: overall,
+                        customLabel: requiresPayment
+                            ? 'Chờ thanh toán bổ sung'
+                            : null,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -339,13 +389,44 @@ class _PatientResultsHubTabState extends State<PatientResultsHubTab> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Chạm để xem chi tiết tiến trình 6 giai đoạn →',
+                  Text(
+                    requiresPayment
+                        ? 'Cần hoàn tất thanh toán bổ sung để Phòng Lab lấy mẫu.'
+                        : 'Chạm để xem chi tiết tiến trình 6 giai đoạn →',
                     style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: requiresPayment
+                          ? AppColors.warningText
+                          : AppColors.textSecondary,
+                      fontWeight: requiresPayment
+                          ? FontWeight.w600
+                          : FontWeight.normal,
                     ),
                   ),
+                  if (requiresPayment && targetOrderId.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () async {
+                          final ok = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(
+                              builder: (_) => SePayCheckoutScreen(
+                                appointmentId: targetApptId,
+                                orderId: targetOrderId,
+                                orderNumber: code,
+                                isAdditionalOrder: true,
+                                packageName: pkg,
+                              ),
+                            ),
+                          );
+                          if (ok == true) _load();
+                        },
+                        icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                        label: const Text('Quét VietQR thanh toán bổ sung'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );
@@ -391,6 +472,9 @@ class _PatientResultsHubTabState extends State<PatientResultsHubTab> {
             item['orderDate'] ??
             item['createdAt'];
 
+        final isAdditional = item['isAdditional'] == true;
+        final orderNum = (item['orderNumber'] ?? '').toString().trim();
+
         return BmsSoftCard(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(15),
@@ -400,19 +484,59 @@ class _PatientResultsHubTabState extends State<PatientResultsHubTab> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      orderId,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: 'monospace',
-                        color: AppColors.primary,
-                      ),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          orderId,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            fontFamily: 'monospace',
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        if (isAdditional)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: AppColors.primaryBorder,
+                              ),
+                            ),
+                            child: const Text(
+                              'Chỉ định bổ sung',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   BmsStatusPill(status: status),
                 ],
               ),
+              if (orderNum.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Phiếu: $orderNum',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontFamily: 'monospace',
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 pkgName,
