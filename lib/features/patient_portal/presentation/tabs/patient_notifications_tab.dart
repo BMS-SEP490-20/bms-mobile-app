@@ -1,9 +1,7 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import '../../../../core/config/api_config.dart';
-import '../../../../core/storage/token_storage.dart';
+import '../../../../core/network/bms_http_client.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../services/bms_auth.dart';
 
 class PatientNotificationsTab extends StatefulWidget {
   final ValueChanged<int>? onUnreadCountChanged;
@@ -15,9 +13,10 @@ class PatientNotificationsTab extends StatefulWidget {
 }
 
 class _PatientNotificationsTabState extends State<PatientNotificationsTab> {
+  final BmsHttpClient _http = const BmsHttpClient();
   List<Map<String, dynamic>> _items = const [];
   bool _loading = true;
-  String? _userId;
+  String _userId = '';
 
   @override
   void initState() {
@@ -28,24 +27,19 @@ class _PatientNotificationsTabState extends State<PatientNotificationsTab> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final token = await TokenStorage.getToken();
-      final user = await TokenStorage.getUser();
+      final user = BmsAuth.user;
       final uid = (user?['id'] ?? user?['userId'] ?? user?['sub'] ?? '').toString();
       _userId = uid;
-      if (uid.isEmpty || token == null || token.isEmpty) {
+      if (uid.isEmpty || !BmsAuth.isLoggedIn) {
         if (mounted) setState(() => _loading = false);
         return;
       }
 
-      final uri = Uri.parse('${ApiConfig.baseUrl}/TestOrder/Notification/user/$uid?role=Patient');
-      final res = await http.get(
-        uri,
-        headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
-      );
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        final list = (decoded['data'] as List? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
+      final res = await _http.get('/TestOrder/Notification/user/$uid?role=Patient');
+      if (res.isSuccess) {
+        final list = res.bodyAsList
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
             .toList();
         final unread = list.where((n) => n['isRead'] != true && n['IsRead'] != true).length;
         widget.onUnreadCountChanged?.call(unread);
@@ -71,10 +65,7 @@ class _PatientNotificationsTabState extends State<PatientNotificationsTab> {
     final unread = _items.where((n) => n['isRead'] != true && n['IsRead'] != true).length;
     widget.onUnreadCountChanged?.call(unread);
     try {
-      final token = await TokenStorage.getToken();
-      if (token == null) return;
-      final uri = Uri.parse('${ApiConfig.baseUrl}/TestOrder/Notification/$id/read');
-      await http.put(uri, headers: {'Authorization': 'Bearer $token'});
+      await _http.put('/TestOrder/Notification/$id/read');
     } catch (_) {
     }
   }
@@ -101,7 +92,7 @@ class _PatientNotificationsTabState extends State<PatientNotificationsTab> {
           : _items.isEmpty
               ? Center(
                   child: Text(
-                    _userId == null || _userId!.isEmpty
+                    _userId.isEmpty
                         ? 'Vui lòng đăng nhập để xem thông báo.'
                         : 'Chưa có thông báo mới.',
                     style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
@@ -112,7 +103,7 @@ class _PatientNotificationsTabState extends State<PatientNotificationsTab> {
                   child: ListView.separated(
                     padding: const EdgeInsets.all(14),
                     itemCount: _items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, idx) {
                       final n = _items[idx];
                       final id = (n['notificationId'] ?? n['id'] ?? '').toString();
