@@ -29,13 +29,15 @@ class _PatientNotificationsTabState extends State<PatientNotificationsTab> {
     try {
       final user = BmsAuth.user;
       final uid = (user?['id'] ?? user?['userId'] ?? user?['sub'] ?? '').toString();
+      final resolvedRole = BmsAuth.resolveRoleFromMap(user);
+      final role = resolvedRole.isNotEmpty ? resolvedRole : 'Patient';
       _userId = uid;
       if (uid.isEmpty || !BmsAuth.isLoggedIn) {
         if (mounted) setState(() => _loading = false);
         return;
       }
 
-      final res = await _http.get('/TestOrder/Notification/user/$uid?role=Patient');
+      final res = await _http.get('/TestOrder/Notification/user/$uid?role=$role');
       if (res.isSuccess) {
         final list = res.bodyAsList
             .whereType<Map>()
@@ -70,8 +72,21 @@ class _PatientNotificationsTabState extends State<PatientNotificationsTab> {
     }
   }
 
+  Future<void> _markAllAsRead() async {
+    if (_userId.isEmpty) return;
+    setState(() {
+      _items = _items.map((n) => {...n, 'isRead': true}).toList();
+    });
+    widget.onUnreadCountChanged?.call(0);
+    try {
+      await _http.put('/TestOrder/Notification/user/$_userId/read-all');
+    } catch (_) {
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final unreadCount = _items.where((n) => n['isRead'] != true && n['IsRead'] != true).length;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -80,6 +95,11 @@ class _PatientNotificationsTabState extends State<PatientNotificationsTab> {
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         actions: [
+          if (unreadCount > 0)
+            TextButton(
+              onPressed: _markAllAsRead,
+              child: const Text('Đọc tất cả', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
           IconButton(
             onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),

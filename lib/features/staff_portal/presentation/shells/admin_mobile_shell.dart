@@ -2,15 +2,11 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/bms_ui_kit.dart';
 import '../../data/staff_portal_api.dart';
+import '../../../patient_portal/presentation/tabs/patient_notifications_tab.dart';
 import '../widgets/staff_account_tab.dart';
 import '../widgets/staff_iot_monitor_tab.dart';
 import '../widgets/staff_personal_shifts_tab.dart';
 
-/// Lightweight 4-Tab System Monitoring Shell for Admin (RoleId = 1) — ZERO patient PHI:
-/// 0: Tổng quan hệ thống (`GET /api/dashboard/admin-ops`)
-/// 1: Giám sát IoT (chỉ xem theo RBAC)
-/// 2: Lịch trực toàn viện (chỉ xem 3 nhóm BS/KTV/LT)
-/// 3: Tài khoản & Đổi mật khẩu
 class AdminMobileShell extends StatefulWidget {
   const AdminMobileShell({super.key});
 
@@ -20,14 +16,22 @@ class AdminMobileShell extends StatefulWidget {
 
 class _AdminMobileShellState extends State<AdminMobileShell> {
   int _index = 0;
+  int _unreadNotifications = 0;
 
   @override
   Widget build(BuildContext context) {
-    const pages = [
-      _AdminSystemOverviewTab(),
-      StaffIotMonitorTab(canAcknowledge: false),
-      StaffPersonalShiftsTab(showAllStaffFilter: true),
-      StaffAccountTab(
+    final pages = [
+      const _AdminSystemOverviewTab(),
+      const StaffIotMonitorTab(canAcknowledge: false),
+      const StaffPersonalShiftsTab(showAllStaffFilter: true),
+      PatientNotificationsTab(
+        onUnreadCountChanged: (count) {
+          if (mounted && _unreadNotifications != count) {
+            setState(() => _unreadNotifications = count);
+          }
+        },
+      ),
+      const StaffAccountTab(
         webWorkstationNote:
             'Các nghiệp vụ quản trị hệ thống như quản lý tài khoản IAM, phân quyền RBAC, Audit Log, Sao lưu/Khôi phục dữ liệu và Danh mục y tế vui lòng thao tác trên BMS Web Workstation (máy tính).',
       ),
@@ -43,31 +47,51 @@ class _AdminMobileShellState extends State<AdminMobileShell> {
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: AppColors.cardBorder)),
         ),
-        child: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.shield_outlined),
-              selectedIcon: Icon(Icons.shield_rounded),
-              label: 'Hệ thống',
+        child: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            labelTextStyle: WidgetStateProperty.all(
+              const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.sensors_outlined),
-              selectedIcon: Icon(Icons.sensors_rounded),
-              label: 'IoT',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.calendar_month_outlined),
-              selectedIcon: Icon(Icons.calendar_month_rounded),
-              label: 'Lịch trực',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Tài khoản',
-            ),
-          ],
+          ),
+          child: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.shield_outlined),
+                selectedIcon: Icon(Icons.shield_rounded),
+                label: 'Hệ thống',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.sensors_outlined),
+                selectedIcon: Icon(Icons.sensors_rounded),
+                label: 'IoT',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.calendar_month_outlined),
+                selectedIcon: Icon(Icons.calendar_month_rounded),
+                label: 'Lịch trực',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: _unreadNotifications > 0,
+                  backgroundColor: const Color(0xFFEF4444),
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: _unreadNotifications > 0,
+                  backgroundColor: const Color(0xFFEF4444),
+                  child: const Icon(Icons.notifications_rounded),
+                ),
+                label: 'Thông báo',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.person_outline_rounded),
+                selectedIcon: Icon(Icons.person_rounded),
+                label: 'Tài khoản',
+              ),
+            ],
+          ),
         ),
       ),
     );

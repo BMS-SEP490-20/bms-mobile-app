@@ -3,15 +3,11 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/bms_ui_kit.dart';
 import '../../data/staff_portal_api.dart';
+import '../../../patient_portal/presentation/tabs/patient_notifications_tab.dart';
 import '../widgets/staff_account_tab.dart';
 import '../widgets/staff_iot_monitor_tab.dart';
 import '../widgets/staff_personal_shifts_tab.dart';
 
-/// Lightweight 4-Tab Mobile Monitoring Shell for Manager (RoleId = 6):
-/// 0: Tổng quan KPI / Doanh thu / TAT
-/// 1: Giám sát IoT (có quyền Acknowledge cảnh báo)
-/// 2: Lịch trực & Phản hồi KH (chỉ xem)
-/// 3: Tài khoản & Đổi mật khẩu
 class ManagerMobileShell extends StatefulWidget {
   const ManagerMobileShell({super.key});
 
@@ -21,14 +17,22 @@ class ManagerMobileShell extends StatefulWidget {
 
 class _ManagerMobileShellState extends State<ManagerMobileShell> {
   int _index = 0;
+  int _unreadNotifications = 0;
 
   @override
   Widget build(BuildContext context) {
-    const pages = [
-      _ManagerOverviewTab(),
-      StaffIotMonitorTab(canAcknowledge: true),
-      _ManagerShiftsAndFeedbackTab(),
-      StaffAccountTab(
+    final pages = [
+      const _ManagerOverviewTab(),
+      const StaffIotMonitorTab(canAcknowledge: true),
+      const _ManagerShiftsAndFeedbackTab(),
+      PatientNotificationsTab(
+        onUnreadCountChanged: (count) {
+          if (mounted && _unreadNotifications != count) {
+            setState(() => _unreadNotifications = count);
+          }
+        },
+      ),
+      const StaffAccountTab(
         webWorkstationNote:
             'Các nghiệp vụ quản lý chuyên sâu như duyệt KQ kỹ thuật, kiểm soát Westgard IQC, phân ca trực, hóa đơn và tồn kho vật tư vui lòng thao tác trên BMS Web Workstation (máy tính).',
       ),
@@ -44,31 +48,51 @@ class _ManagerMobileShellState extends State<ManagerMobileShell> {
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: AppColors.cardBorder)),
         ),
-        child: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.analytics_outlined),
-              selectedIcon: Icon(Icons.analytics_rounded),
-              label: 'Tổng quan',
+        child: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            labelTextStyle: WidgetStateProperty.all(
+              const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.sensors_outlined),
-              selectedIcon: Icon(Icons.sensors_rounded),
-              label: 'IoT Lab',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.calendar_view_week_outlined),
-              selectedIcon: Icon(Icons.calendar_view_week_rounded),
-              label: 'Lịch & ĐG',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Tài khoản',
-            ),
-          ],
+          ),
+          child: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.analytics_outlined),
+                selectedIcon: Icon(Icons.analytics_rounded),
+                label: 'Tổng quan',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.sensors_outlined),
+                selectedIcon: Icon(Icons.sensors_rounded),
+                label: 'IoT Lab',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.calendar_view_week_outlined),
+                selectedIcon: Icon(Icons.calendar_view_week_rounded),
+                label: 'Lịch & ĐG',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: _unreadNotifications > 0,
+                  backgroundColor: const Color(0xFFEF4444),
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: _unreadNotifications > 0,
+                  backgroundColor: const Color(0xFFEF4444),
+                  child: const Icon(Icons.notifications_rounded),
+                ),
+                label: 'Thông báo',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.person_outline_rounded),
+                selectedIcon: Icon(Icons.person_rounded),
+                label: 'Tài khoản',
+              ),
+            ],
+          ),
         ),
       ),
     );

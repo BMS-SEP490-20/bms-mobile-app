@@ -212,10 +212,16 @@ class _PatientShellScreenState extends State<PatientShellScreen>
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: AppColors.cardBorder)),
         ),
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-          destinations: [
+        child: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            labelTextStyle: WidgetStateProperty.all(
+              const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+          child: NavigationBar(
+            selectedIndex: _currentIndex,
+            onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
+            destinations: [
             const NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home_rounded),
@@ -255,6 +261,7 @@ class _PatientShellScreenState extends State<PatientShellScreen>
               label: 'Tài khoản',
             ),
           ],
+          ),
         ),
       ),
     );
