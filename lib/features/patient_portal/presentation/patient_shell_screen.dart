@@ -7,6 +7,7 @@ import '../../catalog/presentation/screens/service_catalog_screen.dart';
 import '../data/patient_portal_api.dart';
 import 'tabs/patient_appointments_tab.dart';
 import 'tabs/patient_dashboard_tab.dart';
+import 'tabs/patient_notifications_tab.dart';
 import 'tabs/patient_profile_tab.dart';
 import 'tabs/patient_results_hub_tab.dart';
 
@@ -24,6 +25,7 @@ class _PatientShellScreenState extends State<PatientShellScreen>
   final PatientPortalApi _api = const PatientPortalApi();
   late int _currentIndex = widget.initialIndex;
   int _resultsSubTab = 0;
+  int _unreadNotifications = 0;
   String? _catalogSearch;
 
   Timer? _addonPollTimer;
@@ -137,6 +139,13 @@ class _PatientShellScreenState extends State<PatientShellScreen>
       ),
       const PatientAppointmentsTab(),
       PatientResultsHubTab(initialSegment: _resultsSubTab),
+      PatientNotificationsTab(
+        onUnreadCountChanged: (count) {
+          if (mounted && _unreadNotifications != count) {
+            setState(() => _unreadNotifications = count);
+          }
+        },
+      ),
       const PatientProfileTab(),
     ];
 
@@ -206,28 +215,41 @@ class _PatientShellScreenState extends State<PatientShellScreen>
         child: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-          destinations: const [
-            NavigationDestination(
+          destinations: [
+            const NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home_rounded),
               label: 'Trang chủ',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.medical_information_outlined),
               selectedIcon: Icon(Icons.medical_information_rounded),
               label: 'Gói XN',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.calendar_month_outlined),
               selectedIcon: Icon(Icons.calendar_month_rounded),
               label: 'Lịch khám',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.biotech_outlined),
               selectedIcon: Icon(Icons.biotech_rounded),
               label: 'Kết quả',
             ),
             NavigationDestination(
+              icon: Badge(
+                isLabelVisible: _unreadNotifications > 0,
+                backgroundColor: const Color(0xFFEF4444),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: _unreadNotifications > 0,
+                backgroundColor: const Color(0xFFEF4444),
+                child: const Icon(Icons.notifications_rounded),
+              ),
+              label: 'Thông báo',
+            ),
+            const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
               label: 'Tài khoản',
