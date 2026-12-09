@@ -24,16 +24,18 @@ const List<_ShiftDef> _kShifts = [
   _ShiftDef('Evening', 'Ca Tối', '17:30 – 20:30', 17, 22),
 ];
 
-/// 1-to-1 Patient Appointment Booking Screen matching Web `BookAppointmentPage.jsx`:
-/// - Uses crash-proof BMS Bottom-Sheet Package Picker & Doctor Radio Cards (ZERO DropdownButton assertions!)
-/// - Monthly calendar grid (past dates disabled)
-/// - 3 shifts (`Morning`, `Afternoon`, `Evening`) synced with doctor shifts from `GET /api/appointments/doctors`
-/// - Strictly deduplicates doctors by `doctorId` per shift & shows exact Clinic Room name
-/// - Available slots (`GET /api/appointments/slots`) filtering past slots on today
-/// - 15-minute reservation notice -> submits `POST /api/appointments` -> redirects to `SePayCheckoutScreen`
+/// Patient Appointment Booking screen (UC21 & UC24) matching Web `BookAppointmentPage.jsx`.
+///
+/// Guides patients through selecting a test package, picking a future clinic date on a
+/// monthly calendar, choosing a clinic shift (`Morning`, `Afternoon`, `Evening`) with
+/// deduplicated doctors from `GET /api/appointments/doctors`, picking an available
+/// 30-minute time slot from `GET /api/appointments/slots`, and proceeding to
+/// [SePayCheckoutScreen] after reserving the slot (`POST /api/appointments`).
 class BookAppointmentScreen extends StatefulWidget {
+  /// Optional test package identifier or package code to pre-select on launch.
   final String? initialPackageId;
 
+  /// Creates a [BookAppointmentScreen] widget.
   const BookAppointmentScreen({super.key, this.initialPackageId});
 
   @override
@@ -87,12 +89,14 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     super.dispose();
   }
 
+  /// Formats [_selectedDate] as `yyyy-MM-dd` for backend shift and slot queries.
   String get _dateKey => DateFormat('yyyy-MM-dd').format(_selectedDate);
 
+  /// Returns a stable lookup key for [p], preferring its document ID over its package code.
   String _packageKey(TestPackageModel p) =>
       p.id.trim().isNotEmpty ? p.id.trim() : p.packageCode.trim();
 
-  /// Deduplicated doctors working in [shiftId].
+  /// Returns deduplicated doctors scheduled to work during [shiftId] (including full-day shifts).
   List<DoctorOption> _uniqueDoctorsForShift(String shiftId) {
     final byId = <String, DoctorOption>{};
     for (final d in _doctorShifts) {
@@ -108,9 +112,12 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     return byId.values.toList();
   }
 
+  /// Doctors available for the currently selected shift.
   List<DoctorOption> get _visibleDoctors =>
       _uniqueDoctorsForShift(_selectedShift);
 
+  /// Bootstraps the booking form by loading the patient profile, active test packages,
+  /// and initial doctor shifts for the default date.
   Future<void> _initData() async {
     setState(() {
       _loadingInit = true;

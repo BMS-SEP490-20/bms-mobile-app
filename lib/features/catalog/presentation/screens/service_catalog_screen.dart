@@ -8,17 +8,27 @@ import '../../models/test_package_model.dart';
 import '../../../appointment/presentation/book_appointment_screen.dart';
 import '../../../auth/presentation/screens/login_screen.dart';
 
-/// 1-to-1 Service Catalog & Price List Screen matching Web `ServiceCatalogPage.jsx`:
-/// - Works in both Guest mode (`isGuest: true`) and Authenticated Patient mode
-/// - Search, Category chips, Sort (`Tên A-Z`, `Giá tăng`, `Giá giảm`), Price-List toggle
-/// - Real star ratings from `GET /TestOrder/feedback/package-ratings`
-/// - Detail bottom sheet with full biomarker table (`referenceRange`), fasting notes & public verified reviews
-/// - Direct Booking CTA wired to `BookAppointmentScreen` (or Login prompt for Guest)
+/// Clinical Laboratory Service Catalog & Price List screen (UC01 & UC20).
+///
+/// Mirrors the web `ServiceCatalogPage.jsx` feature set for both unauthenticated
+/// guests (`isGuest: true`) and authenticated patients:
+/// - Debounced keyword search, category filter chips, sort modes (`Tên A-Z`, `Giá tăng`, `Giá giảm`),
+///   and compact Price-List view toggle.
+/// - Live package star ratings fetched from `GET /TestOrder/feedback/package-ratings`.
+/// - Package detail bottom sheet displaying biomarker reference ranges, fasting rules,
+///   and verified patient reviews.
+/// - Direct booking CTA wired to [BookAppointmentScreen] (or a login prompt for guests).
 class ServiceCatalogScreen extends StatefulWidget {
+  /// When `true`, omits the outer `Scaffold`/`AppBar` so the screen can be embedded inside a tab shell.
   final bool embedded;
+
+  /// When `true`, treats the viewer as a guest and prompts for login before booking.
   final bool isGuest;
+
+  /// Optional initial search query pre-populated into the search input on mount.
   final String? initialSearch;
 
+  /// Creates a [ServiceCatalogScreen] widget.
   const ServiceCatalogScreen({
     super.key,
     this.embedded = false,
@@ -61,6 +71,7 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
     super.dispose();
   }
 
+  /// Loads filtered test packages and aggregate package ratings in parallel from [CatalogRepository].
   Future<void> _loadData() async {
     setState(() {
       _loading = true;
@@ -106,11 +117,14 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
     }
   }
 
+  /// Debounces keyword input by 350ms before triggering a catalog reload.
   void _onSearchChanged(String _) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), _loadData);
   }
 
+  /// Navigates authenticated patients to [BookAppointmentScreen] for [pkg],
+  /// or prompts guests to sign in first.
   void _handleBook(TestPackageModel pkg) {
     if (widget.isGuest || !BmsAuth.isLoggedIn) {
       showDialog<void>(

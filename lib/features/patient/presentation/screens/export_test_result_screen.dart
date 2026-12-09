@@ -9,11 +9,17 @@ import '../../../../core/widgets/bms_ui_kit.dart';
 import '../../../../services/bms_auth.dart';
 import '../../../patient_portal/data/patient_portal_api.dart';
 
-/// 1-to-1 Patient Test Result Report & Real A4 Vietnamese Medical PDF Export Screen
-/// matching Web `ExportTestResultPdfPage.jsx` + Backend `PatientResultExportService.cs`.
+/// Patient Test Result Report & A4 Vietnamese Medical PDF Export screen (UC44 / UC62).
+///
+/// Mirrors Web `ExportTestResultPdfPage.jsx` and Backend `PatientResultExportService.cs`:
+/// resolves either the explicitly requested [orderId] or the patient's latest doctor-approved
+/// test order, renders the clinical biomarker table with H/L flags and SHA-256 verification hash,
+/// generates a printable A4 PDF document, and supports tokenized doctor sharing.
 class ExportTestResultScreen extends StatefulWidget {
+  /// Optional test order identifier or order code; when `null`, automatically resolves the latest released order.
   final String? orderId;
 
+  /// Creates an [ExportTestResultScreen] widget.
   const ExportTestResultScreen({super.key, this.orderId});
 
   @override
@@ -36,6 +42,7 @@ class _ExportTestResultScreenState extends State<ExportTestResultScreen> {
     _load();
   }
 
+  /// Returns the first non-empty trimmed string found across [keys] in [map], or [fallback].
   String _pick(Map<String, dynamic> map, List<String> keys, [String fallback = '']) {
     for (final k in keys) {
       final v = map[k];
@@ -46,6 +53,8 @@ class _ExportTestResultScreenState extends State<ExportTestResultScreen> {
     return fallback;
   }
 
+  /// Resolves the target test order ID (falling back to the patient's most recent released result)
+  /// and fetches its full clinical result detail from [PatientPortalApi].
   Future<void> _load() async {
     setState(() {
       _loading = true;

@@ -1,26 +1,63 @@
-/// Data model representing patient billing fee checkout and payment details (UC55 / Process Payment).
-/// Conforms to: Production Standards & AGENTS.md.
+/// Immutable data model representing a patient billing checkout summary and payment state (UC37 / UC55).
 class PaymentCheckoutModel {
+  /// Unique backend invoice document identifier.
   final String invoiceId;
+
+  /// Human-readable invoice code (e.g. `INV-20261209-001`).
   final String invoiceCode;
+
+  /// Linked patient identifier or patient code.
   final String patientId;
+
+  /// Patient full name printed on the billing summary.
   final String patientName;
+
+  /// Optional patient contact phone number.
   final String? patientPhone;
+
+  /// Optional linked appointment identifier.
   final String? appointmentId;
+
+  /// Display name of the primary billed laboratory package or service.
   final String packageName;
+
+  /// Pre-discount subtotal in VND.
   final double subTotal;
+
+  /// Additional service or collection fee in VND.
   final double serviceFee;
+
+  /// Total discount amount deducted in VND.
   final double discountAmount;
+
+  /// Optional promotional or voucher discount code applied.
   final String? discountCode;
+
+  /// Final net amount payable by the patient in VND.
   final double totalAmount;
+
+  /// Current payment status (`Unpaid`, `Paid`, `Cancelled`).
   final String status;
+
+  /// Optional payment method label (`Cash`, `BankingQR`, `Card`).
   final String? paymentMethod;
+
+  /// Optional gateway or POS transaction reference number.
   final String? transactionReference;
+
+  /// Timestamp when payment was settled, if paid.
   final DateTime? paidAt;
+
+  /// Optional hosted payment redirect URL.
   final String? paymentUrl;
+
+  /// Optional QR image URL or VietQR payload string.
   final String? qrCodePayload;
+
+  /// Informational status message returned by the billing API.
   final String message;
 
+  /// Creates a [PaymentCheckoutModel] instance.
   const PaymentCheckoutModel({
     required this.invoiceId,
     required this.invoiceCode,
@@ -43,6 +80,8 @@ class PaymentCheckoutModel {
     required this.message,
   });
 
+  /// Deserializes a [PaymentCheckoutModel] from a backend billing JSON object,
+  /// extracting the first line item's name when available.
   factory PaymentCheckoutModel.fromJson(Map<String, dynamic> json) {
     String resolvedPackage = 'Clinical Laboratory Services';
     if (json['items'] is List && (json['items'] as List).isNotEmpty) {
