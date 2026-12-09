@@ -6,21 +6,33 @@ import '../../../../core/widgets/bms_ui_kit.dart';
 import '../../data/patient_portal_api.dart';
 import '../../../appointment/presentation/appointment_confirmation_screen.dart';
 
-/// 1-to-1 SePay VietQR Payment Checkout Screen matching Web `ProcessPaymentPage.jsx`:
-/// - Calls `GET /api/payments/sepay/checkout/{appointmentId}`
-/// - Displays REAL VietQR image via `Image.network(qrUrl)` (never blocks HTTP URLs!)
-/// - Bank transfer details with one-tap copy (bankCode, accountNumber, accountName, transferContent, amount)
-/// - Auto-polls `GET /api/payments/sepay/status/{appointmentId}` every 3 seconds
-/// - Demo Sandbox 1-tap button (`POST /api/payments/sepay/simulate/{appointmentId}`) when `allowSandbox == true`
-/// - Zero BHYT, zero VNPay/Reception 403 buttons.
+/// SePay VietQR bank-transfer checkout screen (UC24, UC37) matching Web `ProcessPaymentPage.jsx`.
+///
+/// Supports both initial appointment checkout (`GET /api/payments/sepay/checkout/{appointmentId}`)
+/// and doctor-prescribed additional test order checkout (`GET /api/payments/sepay/order-checkout/{orderId}`):
+/// - Renders the dynamic VietQR image via `Image.network` alongside one-tap copy bank fields.
+/// - Polls payment settlement status every 3 seconds until confirmed.
+/// - Exposes a sandbox confirmation trigger when `allowSandbox` is enabled by the server.
 class SePayCheckoutScreen extends StatefulWidget {
+  /// Target appointment MongoDB ID or appointment code.
   final String appointmentId;
+
+  /// Optional human-readable appointment code shown in the summary header.
   final String? appointmentCode;
+
+  /// Optional test package or additional order display title.
   final String? packageName;
+
+  /// Optional additional test order identifier; when non-empty, switches the screen to order checkout mode.
   final String? orderId;
+
+  /// Optional human-readable order number for additional test orders.
   final String? orderNumber;
+
+  /// Indicates whether this checkout session settles a doctor-ordered additional test order.
   final bool isAdditionalOrder;
 
+  /// Creates a [SePayCheckoutScreen] widget.
   const SePayCheckoutScreen({
     super.key,
     required this.appointmentId,
@@ -61,6 +73,7 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
     super.dispose();
   }
 
+  /// Loads VietQR bank transfer instructions and starts 3-second polling if not yet settled.
   Future<void> _loadCheckout() async {
     setState(() {
       _loading = true;
@@ -102,6 +115,7 @@ class _SePayCheckoutScreenState extends State<SePayCheckoutScreen> {
     }
   }
 
+  /// Starts a periodic 3-second status poll against SePay status endpoints until payment completes.
   void _startPolling() {
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
