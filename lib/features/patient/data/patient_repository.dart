@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/bms_http_client.dart';
 import '../../../services/bms_auth.dart';
 import '../models/guest_profile_model.dart';
 
@@ -13,20 +14,11 @@ class PatientRepository {
   final http.Client _client;
 
   PatientRepository({
-    this.baseUrl = 'http://localhost:5000',
+    this.baseUrl = BmsHttpClient.defaultBaseUrl,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
-  List<String> get _candidateBaseUrls {
-    final urls = <String>[baseUrl];
-    if (!urls.contains('http://10.0.2.2:5000')) {
-      urls.add('http://10.0.2.2:5000');
-    }
-    if (!urls.contains('http://localhost:5000')) {
-      urls.add('http://localhost:5000');
-    }
-    return urls;
-  }
+  List<String> get _candidateBaseUrls => <String>[baseUrl];
 
   String? get _activeToken =>
       (BmsAuth.accessToken != null && BmsAuth.accessToken!.isNotEmpty)

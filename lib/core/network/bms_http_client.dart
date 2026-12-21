@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../services/bms_auth.dart';
 
@@ -86,11 +85,12 @@ class BmsApiException implements Exception {
   String toString() => message;
 }
 
-/// Unified platform-aware HTTP client for the BMS .NET 10 Backend API.
+/// Unified HTTP client for the BMS .NET 10 Backend API.
 /// Supports both `/api/...` routes and host-root routes (e.g., `/TestOrder/feedback/...`),
-/// automatic host resolution (10.0.2.2 on Android Emulator, localhost on Web/Desktop),
-/// and transparent 401 JWT refresh token rotation matching `bms-web-frontend/src/config/api.js`.
+/// defaults to the production VPS backend (`https://bmsys.tech`, IP `72.62.250.177`),
+/// and handles transparent 401 JWT refresh token rotation matching `bms-web-frontend/src/config/api.js`.
 class BmsHttpClient {
+  static const String defaultBaseUrl = 'https://bmsys.tech';
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String _envBmsBaseUrl = String.fromEnvironment(
     'BMS_API_BASE_URL',
@@ -116,15 +116,10 @@ class BmsHttpClient {
     return _platformDefaultCandidates;
   }
 
-  /// Active resolved root URL (e.g. `http://localhost:5000` or `http://10.0.2.2:5000`).
+  /// Active resolved root URL (defaults to `https://bmsys.tech`).
   static String get resolvedBaseUrl => candidateBaseUrls.first;
 
-  static List<String> get _platformDefaultCandidates {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return const ['http://10.0.2.2:5000', 'http://localhost:5000'];
-    }
-    return const ['http://localhost:5000', 'http://10.0.2.2:5000'];
-  }
+  static List<String> get _platformDefaultCandidates => const [defaultBaseUrl];
 
   static void resetCachedHost() {
     _cachedBaseUrl = null;
