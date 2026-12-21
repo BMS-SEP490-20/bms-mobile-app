@@ -31,7 +31,7 @@ class VerifyOtpResult {
 /// Real-API HTTP Network Client communicating with the BMS Backend Web API (.NET 9).
 /// Zero fabricated or offline simulation fallbacks.
 class ApiClient {
-  static const String baseUrl = 'http://localhost:5000/api';
+  static const String baseUrl = '${BmsHttpClient.defaultBaseUrl}/api';
 
   static String? userToken;
 
